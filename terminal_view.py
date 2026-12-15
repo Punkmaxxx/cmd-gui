@@ -117,7 +117,7 @@ class TerminalView(tk.Frame):
         self.text.configure(font=self.font)
         self._tag_cache.clear()
         for tag in self.text.tag_names():
-            if tag.startswith("s"):
+            if tag.startswith("s") and tag[1:].isdigit():
                 self.text.tag_delete(tag)
         self._configured = False
         self._on_configure(None)
@@ -371,6 +371,8 @@ class TerminalView(tk.Frame):
 
     def _on_key(self, event):
         ks = event.keysym
+        if ks in ("F5", "F6"):
+            return None  # app-level restart/stop shortcuts (bound on root)
         ctrl = bool(event.state & _CTRL)
         shift = bool(event.state & _SHIFT)
         alt = bool(event.state & _ALT)
@@ -401,9 +403,8 @@ class TerminalView(tk.Frame):
             "Insert": "\x1b[2~", "Delete": "\x1b[3~",
             "Prior": "\x1b[5~", "Next": "\x1b[6~",
             "F1": "\x1bOP", "F2": "\x1bOQ", "F3": "\x1bOR", "F4": "\x1bOS",
-            "F5": "\x1b[15~", "F6": "\x1b[17~", "F7": "\x1b[18~",
-            "F8": "\x1b[19~", "F9": "\x1b[20~", "F10": "\x1b[21~",
-            "F11": "\x1b[23~", "F12": "\x1b[24~",
+            "F7": "\x1b[18~", "F8": "\x1b[19~", "F9": "\x1b[20~",
+            "F10": "\x1b[21~", "F11": "\x1b[23~", "F12": "\x1b[24~",
         }
         if ks in specials:
             return prefix + specials[ks]

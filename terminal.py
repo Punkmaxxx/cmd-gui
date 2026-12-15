@@ -120,6 +120,7 @@ class Screen:
         self.title = ""
         self._state = _S_GROUND
         self._buf = ""
+        self._charset_intro = ""
 
     @staticmethod
     def _blank_line():
@@ -175,8 +176,16 @@ class Screen:
             elif o == 0x1B:
                 self._state = _S_ESC
                 self._buf = ""
+            elif o in (0x18, 0x1A):  # CAN / SUB abort the sequence
+                self._buf = ""
+                self._state = _S_GROUND
+            elif o < 0x20 or o == 0x7F:
+                self._execute(o)
             else:
                 self._buf += ch
+                if len(self._buf) > 1024:  # garbage, not a real sequence
+                    self._buf = ""
+                    self._state = _S_GROUND
         elif st == _S_OSC:
             if o == 0x07:
                 self._osc_dispatch(self._buf)
@@ -184,8 +193,14 @@ class Screen:
                 self._state = _S_GROUND
             elif o == 0x1B:
                 self._state = _S_OSC_ESC
+            elif o in (0x18, 0x1A):  # CAN / SUB abort the string
+                self._buf = ""
+                self._state = _S_GROUND
             else:
                 self._buf += ch
+                if len(self._buf) > 16384:  # unbounded OSC: cut it off
+                    self._buf = ""
+                    self._state = _S_GROUND
         elif st == _S_OSC_ESC:
             if ch == "\\":
                 self._osc_dispatch(self._buf)
@@ -198,6 +213,8 @@ class Screen:
             if o == 0x1B:
                 self._state = _S_STRING_ESC
             elif o == 0x07:
+                self._state = _S_GROUND
+            elif len(self._buf) > 16384:  # unbounded DCS/APC payload
                 self._state = _S_GROUND
         elif st == _S_STRING_ESC:
             self._state = _S_GROUND if ch == "\\" else _S_STRING
@@ -269,6 +286,30 @@ class Screen:
         # OSC 8 hyperlinks, OSC 4 palette changes and OSC 52 clipboard are ignored
 
     # ------------------------------------------------------------------- CSI
+    @staticmethod
+    def _parse_params(params_s):
+        """Parse CSI parameter text into a list of ints/None.
+
+        Colon subparams collapse to their leading number (so ``4:3`` is just
+        SGR 4), except for extended-colour introducers (38/48/58) where the
+        colon acts as a separator (``38:5:196`` == ``38;5;196``).
+        """
+        params = []
+        for part in params_s.split(";") if params_s else []:
+            try:
+                head = int(part.split(":", 1)[0]) if part else None
+            except ValueError:
+                head = None
+            params.append(head)
+            if head not in (38, 48, 58) or ":" not in part:
+                continue
+            for sub in part.split(":")[1:]:
+                try:
+                    params.append(int(sub) if sub else None)
+                except ValueError:
+                    params.append(None)
+        return params
+
     def _csi_dispatch(self, buf, final):
         private = ""
         params_s = buf
@@ -279,14 +320,7 @@ class Screen:
         while params_s and params_s[-1] in " !\"#$%&'()*+,-./":
             inter = params_s[-1] + inter
             params_s = params_s[:-1]
-        raw = params_s.replace(":", ";").split(";") if params_s else []
-        params = []
-        for part in raw:
-            try:
-                params.append(int(part) if part else None)
-            except ValueError:
-                params.append(None)
-        p = params
+        p = self._parse_params(params_s)
         n = (p[0] if p and p[0] is not None else 1)
         fn = final
 
@@ -432,7 +466,6 @@ class Screen:
             return
         self.alt_active = on
         if on:
-            self.buffer = self.alt
             self.alt = [self._blank_line() for _ in range(self.rows)]
             self.buffer = self.alt
         else:
@@ -501,6 +534,9 @@ class Screen:
                 else:
                     self.bg = color
                 i = i2
+                continue
+            elif v == 58:  # underline colour: consume its params, not supported
+                _color, i = self._parse_ext_color(p, i)
                 continue
             i += 1
 

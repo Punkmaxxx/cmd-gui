@@ -69,6 +69,14 @@ class GuiTest(unittest.TestCase):
         seq = self.app.view._key_sequence("c", "\x03", True, False, False)
         self.assertEqual(seq, "\x03")
 
+    def test_f5_f6_not_swallowed(self):
+        # F5/F6 must pass through so the root restart/stop bindings fire
+        v = self.app.view
+        self.assertIsNone(v._on_key(SimpleNamespace(
+            keysym="F5", char="", state=0)))
+        self.assertIsNone(v._on_key(SimpleNamespace(
+            keysym="F6", char="", state=0)))
+
     def test_arrow_keys(self):
         v = self.app.view
         self.assertEqual(v._key_sequence("Up", "", False, False, False), "\x1b[A")

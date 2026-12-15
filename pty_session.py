@@ -100,6 +100,11 @@ class PtySession:
             self.on_output(data)
         code = self._wait_exit()
         self._closed = True
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        self.fd = None
         self.on_exit(code)
 
     def _wait_exit(self):
@@ -115,10 +120,13 @@ class PtySession:
         if isinstance(data, str):
             data = data.encode()
         with self._lock:
-            try:
-                os.write(self.fd, data)
-            except OSError:
-                pass
+            view = memoryview(data)
+            while view:  # pty writes can be partial: keep pushing the rest
+                try:
+                    n = os.write(self.fd, view)
+                except OSError:
+                    break
+                view = view[n:]
 
     # ---------------------------------------------------------------- resize
     def resize(self, cols, rows):
@@ -232,6 +240,6 @@ def make_session(command, cwd=None, env=None, on_output=None, on_exit=None):
     """Pick the best session implementation for this platform."""
     kwargs = dict(command=command, cwd=cwd, env=env,
                   on_output=on_output, on_exit=on_exit)
-    if hasattr(pty, "fork") and os.name == "posix":
+    if os.name == "posix":
         return PtySession(**kwargs)
     return SubprocessSession(**kwargs)

@@ -68,6 +68,23 @@ class PtySessionTest(unittest.TestCase):
         self.assertIn(b"columns=100", out)
         self.assertIn(b"lines=30", out)
 
+    def test_large_write(self):
+        got = []
+        s = PtySession(f'{sys.executable} -c '
+                       f'"import sys; '
+                       f'data = sys.stdin.buffer.read(512 * 1024); '
+                       f'print(len(data)); print(\\"__done__\\")"')
+        s.on_output = got.append
+        s.start()
+        time.sleep(0.2)
+        # 512 KiB in >4 KiB lines: exercises partial-write delivery
+        payload = (b"x" * 4095 + b"\n") * 128
+        s.write(payload)
+        deadline = time.time() + 15
+        while time.time() < deadline and b"__done__" not in b"".join(got):
+            time.sleep(0.02)
+        self.assertIn(str(len(payload)).encode(), b"".join(got))
+
     def test_terminate(self):
         exits = []
         s = PtySession(f'{sys.executable} -c "import time; time.sleep(30)"',

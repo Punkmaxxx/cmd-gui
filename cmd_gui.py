@@ -44,11 +44,17 @@ def load_config():
         return {}
 
 
+def _write_json(path, data, indent=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=indent)
+    os.replace(tmp, path)  # atomic: no half-written config on crash/kill
+
+
 def save_config(cfg):
     try:
-        os.makedirs(CONFIG_DIR, exist_ok=True)
-        with open(CONFIG_PATH, "w") as f:
-            json.dump(cfg, f, indent=2)
+        _write_json(CONFIG_PATH, cfg, indent=2)
     except OSError:
         pass
 
@@ -64,9 +70,7 @@ def load_models_cache():
 
 def save_models_cache(models):
     try:
-        os.makedirs(os.path.dirname(MODELS_CACHE), exist_ok=True)
-        with open(MODELS_CACHE, "w") as f:
-            json.dump([{"id": m, "desc": d} for m, d in models], f)
+        _write_json(MODELS_CACHE, [{"id": m, "desc": d} for m, d in models])
     except OSError:
         pass
 
@@ -253,11 +257,20 @@ class CmdGuiApp(tk.Tk):
         self.view._reset_text()
         self.view._draw_all()
 
+        # Only report exits from the session that is still current, so a
+        # restart's dying predecessor cannot overwrite the "running" status.
+        holder = []
+
+        def _on_exit(code):
+            if holder and holder[0] is self.session:
+                self.queue.put(("exit", code))
+
         session = make_session(
             command, cwd=workdir,
-            on_output=lambda data, s=None: self.queue.put(("out", data)),
-            on_exit=lambda code: self.queue.put(("exit", code)),
+            on_output=lambda data: self.queue.put(("out", data)),
+            on_exit=_on_exit,
         )
+        holder.append(session)
         try:
             session.start()
         except Exception as exc:  # noqa: BLE001
@@ -385,7 +398,6 @@ class CmdGuiApp(tk.Tk):
 
 
 def shlex_first(command):
-    import shlex
     parts = shlex.split(command)
     return parts[0] if parts else command
 

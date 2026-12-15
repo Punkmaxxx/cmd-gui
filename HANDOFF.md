@@ -10,14 +10,14 @@
 | **Name** | cmd-gui |
 | **What it is** | Native desktop GUI for the Command Code CLI (`cmd`): an embedded pty-backed VT100/xterm terminal plus a searchable model selector with pricing |
 | **Language / stack** | Python 3.10+ (stdlib only), Tkinter |
-| **Local path** | `/home/zoat/Public/sandbox/cmd-gui` |
+| **Local path** | `/home/zoat/Public/sandbox/CC/cmd-gui` |
 | **Remote** | https://github.com/Punkmaxxx/cmd-gui |
 | **Entry point(s)** | `cmd_gui.py` (launcher: `./cmd-gui`) |
 
 ## Current state
 
-- Build / test status: `test_terminal.py` 22/22, `test_pty.py` 5/5,
-  `test_models.py` 10/10, `test_gui.py` 14/14 (needs a display or `xvfb-run`)
+- Build / test status: `test_terminal.py` 26/26, `test_pty.py` 6/6,
+  `test_models.py` 10/10, `test_gui.py` 15/15 (needs a display or `xvfb-run`)
 - Working tree / last commit: initial commit
 - Verified working: real `cmd` and `top` TUIs render in the embedded terminal
   (screenshot-verified under Xvfb); the model drawer loads all 115 models from

@@ -61,6 +61,34 @@ class ScreenTest(unittest.TestCase):
         self.assertEqual(cells[1][1], 196)
         self.assertEqual(cells[1][2], (1, 2, 3))
 
+    def test_sgr_colon_ext_color(self):
+        s = self.make()
+        s.feed(b"\x1b[38:5:196mA")
+        cells = s.line_cells(s.buffer[0])
+        self.assertEqual(cells[0][1], 196)
+
+    def test_sgr_colon_subparams(self):
+        s = self.make()
+        # 4:3 is curly underline only: the subparam must not enable italic
+        s.feed(b"\x1b[4:3mX")
+        cells = s.line_cells(s.buffer[0])
+        self.assertEqual(cells[0][3], A_UNDERLINE)
+
+    def test_sgr_underline_color_consumed(self):
+        s = self.make()
+        # 58's extended-colour params must not leak into SGR 5 (blink)
+        s.feed(b"\x1b[58;5;1mX")
+        cells = s.line_cells(s.buffer[0])
+        self.assertEqual(cells[0][3], 0)
+
+    def test_can_aborts_escape_sequence(self):
+        s = self.make()
+        s.feed(b"\x1b[31;4\x18X")
+        cells = s.line_cells(s.buffer[0])
+        self.assertEqual(cells[0][0], "X")
+        self.assertEqual(cells[0][1], DEFAULT)  # aborted red
+        self.assertEqual(cells[0][3], 0)        # aborted underline
+
     def test_erase_line(self):
         s = self.make()
         s.feed(b"abcdef\x1b[2D\x1b[K")
