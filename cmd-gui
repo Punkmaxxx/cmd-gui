@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Launch Command Code GUI from anywhere.
+exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cmd_gui.py" "$@"

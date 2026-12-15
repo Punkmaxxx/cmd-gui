@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Command Code GUI
+Comment=Desktop window for the Command Code (cmd) coding agent
+Exec=/home/zoat/Public/sandbox/cmd-gui/cmd-gui
+Terminal=false
+Categories=Development;
+Keywords=cmd;command code;terminal;agent;
